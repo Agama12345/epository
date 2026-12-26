@@ -26,26 +26,30 @@ function toast(text) {
 const dunes = "";
 
 /* ---------- login gate ---------- */
-function showGate(mode = "login") {
+async function showGate(mode = "login") {
   const gate = $("#gate");
+  const saved = window.ag.accounts ? await window.ag.accounts() : [];
   gate.innerHTML = `<div class="gate">
     <form class="box" id="gform">
       <img src="lizard.png" alt="">
       <h1>AGgames</h1>
       <p class="s">Wszystkie gry są za darmo. Potrzebujesz tylko konta.</p>
       <div class="tabs"><button type="button" data-m="login" class="${mode === "login" ? "on" : ""}">Zaloguj</button><button type="button" data-m="register" class="${mode === "register" ? "on" : ""}">Załóż konto</button></div>
+      ${saved.length && mode === "login" ? `<div class="saved">${saved.map((n) => `<button type="button" data-pick="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : ""}
       <label>Nazwa konta</label><input id="gname" maxlength="16" autocomplete="username">
       <label>Hasło</label><input id="gpass" type="password" maxlength="64" autocomplete="${mode === "login" ? "current-password" : "new-password"}">
+      <label class="check"><input type="checkbox" id="grem" checked> Zapamiętaj mnie na tym komputerze</label>
       <div id="gerr"></div>
       <button class="btn go" type="submit">${mode === "login" ? "Wchodzę" : "Załóż konto i wejdź"}</button>
-      <p class="note">Konto zapisuje się na tym komputerze.</p>
+      <p class="note">Konta zapisują się na tym komputerze. Kopię możesz zrobić w zakładce Konto.</p>
     </form></div>`;
   gate.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => showGate(b.dataset.m)));
+  gate.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { $("#gname").value = b.dataset.pick; $("#gpass").focus(); }));
   $("#gname").focus();
   $("#gform").onsubmit = async (e) => {
     e.preventDefault();
     const fn = mode === "login" ? window.ag.login : window.ag.register;
-    const res = await fn($("#gname").value, $("#gpass").value);
+    const res = await fn($("#gname").value, $("#gpass").value, $("#grem").checked);
     if (res.error) {
       $("#gerr").innerHTML = `<div class="err">${esc(res.error)}</div>`;
       return;
@@ -112,9 +116,11 @@ function gameView() {
   const entry = state.lib[g.id];
   return `<div class="view"><button class="back" data-go="store">‹ wszystkie gry</button><h2 style="margin-top:0">${esc(g.name)}</h2>
     <div class="gp"><div>
-      <div class="shot" id="shot" ${pic(g, state.shot)}>${shots.length ? "" : esc(g.name)}</div>
+      <div class="shot" id="shot" ${shots.length ? `data-zoom="${remote(shots[state.shot])}"` : ""} ${pic(g, state.shot)}>${shots.length ? "" : esc(g.name)}</div>
       ${shots.length > 1 ? `<div class="thumbs">${shots.map((s, i) => `<div data-shot="${i}" class="${i === state.shot ? "on" : ""}" style="background-image:url('${remote(s)}')"></div>`).join("")}</div>` : ""}
       <div class="desc">${(g.desc || []).map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+      ${(g.features || []).length ? `<h3 class="sec">Co w niej jest</h3><div class="feats">${g.features.map((f) => `<div class="feat"><b>${esc(f.title)}</b><span>${esc(f.text)}</span></div>`).join("")}</div>` : ""}
+      ${(g.news || []).length ? `<h3 class="sec">Co nowego</h3><ul class="news">${g.news.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
     </div>
     <div class="panel"><span class="free ${g.soon ? "soon" : ""}">${g.soon ? "wkrótce" : "za darmo"}</span>
       <p style="margin-top:10px">${esc(g.tagline)}</p>
@@ -154,7 +160,10 @@ function accountView() {
     <p style="font:400 28px Rye">${esc(state.user ? state.user.name : "")}</p>
     <p class="note">Założone: ${state.user ? new Date(state.user.created).toLocaleDateString("pl-PL") : ""}</p>
     <div class="stat"><div><b>${Object.keys(state.lib).length}</b><span>gier w bibliotece</span></div><div><b>${hours(total)}</b><span>łącznie grano</span></div></div>
-    <button class="btn sm alt" data-logout="1">Wyloguj</button>
+    <h2 style="font-size:18px;margin:22px 0 8px">Kopia kont</h2>
+    <p class="note" style="margin:0 0 10px">Zapisz konta i bibliotekę do pliku. Dzięki temu nie stracisz ich po przeinstalowaniu Windowsa i przeniesiesz je na inny komputer.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-export="1">Zapisz kopię kont</button><button class="btn sm alt" data-import="1">Wczytaj kopię</button></div>
+    <div style="margin-top:22px"><button class="btn sm alt" data-logout="1">Wyloguj</button></div>
     <p class="note" style="margin-top:22px">AGgames ${esc(state.version || "")} · konta i biblioteka są zapisane na tym komputerze.</p></div>`;
 }
 
@@ -187,6 +196,22 @@ function bind(root) {
     }
     await refreshUser();
     render();
+  }));
+  root.querySelectorAll("[data-export]").forEach((el) => (el.onclick = async () => {
+    const r = await window.ag.exportAccounts();
+    if (r && r.ok) toast(`Zapisano kopię (konta: ${r.count}).`);
+  }));
+  root.querySelectorAll("[data-import]").forEach((el) => (el.onclick = async () => {
+    const r = await window.ag.importAccounts();
+    if (r && r.error) toast(r.error);
+    else if (r && r.ok) { toast(r.added ? `Dodano kont: ${r.added}.` : "Kopia wczytana."); await refreshUser(); render(); }
+  }));
+  root.querySelectorAll("[data-zoom]").forEach((el) => (el.onclick = () => {
+    const box = document.createElement("div");
+    box.className = "zoom";
+    box.innerHTML = `<img src="${el.dataset.zoom}" alt="">`;
+    box.onclick = () => box.remove();
+    document.body.appendChild(box);
   }));
   root.querySelectorAll("[data-logout]").forEach((el) => (el.onclick = async () => {
     await window.ag.logout();

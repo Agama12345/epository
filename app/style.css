@@ -124,3 +124,28 @@ h2{font-size:22px;margin:26px 0 12px;color:var(--clay2)}
 .me{margin-top:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chips span{border:2px solid var(--ink);padding:0 7px;font-size:12px;font-weight:800;background:var(--sand);color:var(--ink)}
+
+.saved{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 4px;justify-content:center}
+.saved button{border:2px solid var(--ink);background:var(--sand);padding:3px 10px;font-weight:800;font-size:13px}
+.saved button:hover{background:var(--sun)}
+.box label.check{display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px;margin:12px 0 0}
+.box label.check input{width:18px;height:18px;padding:0;accent-color:var(--cactus)}
+.sec{font-size:20px;color:var(--clay2);margin:26px 0 10px}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.feat{background:var(--paper);border:3px solid var(--ink);padding:10px 12px;position:relative;box-shadow:4px 4px 0 var(--ink)}
+.feat:before{content:"";position:absolute;left:0;top:0;width:100%;height:5px;background:repeating-linear-gradient(90deg,var(--clay) 0 12px,var(--sun) 12px 24px,var(--turq) 24px 36px)}
+.feat b{display:block;font:700 16px Pixelify,monospace;color:var(--clay2);margin-top:4px}
+.feat span{font-size:13px;color:#5b4129;display:block;margin-top:3px}
+.news{margin:0;padding:0;list-style:none}
+.news li{padding:7px 12px 7px 30px;background:var(--paper);border:3px solid var(--ink);margin-bottom:-3px;position:relative;font-size:14px}
+.news li:before{content:"";position:absolute;left:10px;top:13px;width:10px;height:10px;background:var(--cactus);box-shadow:0 0 0 2px var(--ink)}
+.shot[data-zoom]{cursor:zoom-in}
+.zoom{position:fixed;inset:0;background:#000d;z-index:40;display:grid;place-items:center;cursor:zoom-out}
+.zoom img{max-width:92vw;max-height:90vh;border:4px solid #fff4d8;box-shadow:8px 8px 0 #000}
+.card,.hero,.feat,.row{animation:pop .35s ease-out both}
+.grid .card:nth-child(2){animation-delay:.06s}.grid .card:nth-child(3){animation-delay:.12s}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.card,.hero,.feat,.row,.banner .walk{animation:none}}
+.brand img{animation:bob 2.4s steps(2) infinite}
+@keyframes bob{50%{transform:translateY(-2px)}}
+.bar i{background:repeating-linear-gradient(90deg,var(--turq) 0 8px,#2cc2bb 8px 16px)}

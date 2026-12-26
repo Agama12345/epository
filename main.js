@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
@@ -39,7 +39,7 @@ ipcMain.handle("acc:state", () => {
   return user ? { name: user.name, created: user.created } : null;
 });
 
-ipcMain.handle("acc:register", (_e, name, password) => {
+ipcMain.handle("acc:register", (_e, name, password, remember) => {
   name = String(name || "").trim();
   password = String(password || "");
   if (!/^[\p{L}0-9_-]{3,16}$/u.test(name)) return { error: "Nazwa: 3 do 16 znaków (litery, cyfry, _ lub -)." };
@@ -49,11 +49,60 @@ ipcMain.handle("acc:register", (_e, name, password) => {
   const salt = crypto.randomBytes(16).toString("hex");
   data.users[keyOf(name)] = { name, salt, hash: hash(password, salt), created: Date.now(), library: {} };
   data.current = keyOf(name);
+  data.remember = remember !== false;
   writeAccounts(data);
   return { ok: true, name };
 });
 
-ipcMain.handle("acc:login", (_e, name, password) => {
+ipcMain.handle("acc:list", () => Object.values(readAccounts().users).map((u) => u.name));
+
+ipcMain.handle("acc:export", async () => {
+  const data = readAccounts();
+  const { filePath, canceled } = await dialog.showSaveDialog(win, {
+    title: "Zapisz kopię kont",
+    defaultPath: "AGgames-konta.json",
+    filters: [{ name: "Kopia kont AGgames", extensions: ["json"] }],
+  });
+  if (canceled || !filePath) return { canceled: true };
+  fs.writeFileSync(filePath, JSON.stringify({ aggames: 1, users: data.users }, null, 2));
+  return { ok: true, count: Object.keys(data.users).length };
+});
+
+ipcMain.handle("acc:import", async () => {
+  const { filePaths, canceled } = await dialog.showOpenDialog(win, {
+    title: "Wczytaj kopię kont",
+    properties: ["openFile"],
+    filters: [{ name: "Kopia kont AGgames", extensions: ["json"] }],
+  });
+  if (canceled || !filePaths[0]) return { canceled: true };
+  try {
+    const incoming = JSON.parse(fs.readFileSync(filePaths[0], "utf8"));
+    if (!incoming || incoming.aggames !== 1 || typeof incoming.users !== "object") throw new Error();
+    const data = readAccounts();
+    let added = 0;
+    for (const [key, user] of Object.entries(incoming.users)) {
+      if (!user || !user.name || !user.salt || !user.hash) continue;
+      const mine = data.users[key];
+      if (!mine) {
+        data.users[key] = { ...user, library: user.library || {} };
+        added++;
+      } else if (mine.hash === user.hash) {
+        // same account: keep the longer play time for every game
+        for (const [id, entry] of Object.entries(user.library || {})) {
+          const cur = mine.library[id];
+          if (!cur) mine.library[id] = entry;
+          else if ((entry.minutes || 0) > cur.minutes) mine.library[id] = { ...cur, minutes: entry.minutes, last: Math.max(cur.last || 0, entry.last || 0) };
+        }
+      }
+    }
+    writeAccounts(data);
+    return { ok: true, added };
+  } catch {
+    return { error: "To nie jest kopia kont z AGgames." };
+  }
+});
+
+ipcMain.handle("acc:login", (_e, name, password, remember) => {
   const data = readAccounts();
   const user = data.users[keyOf(String(name || ""))];
   if (!user) return { error: "Zła nazwa albo hasło." };
@@ -61,6 +110,7 @@ ipcMain.handle("acc:login", (_e, name, password) => {
   const b = Buffer.from(user.hash, "hex");
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { error: "Zła nazwa albo hasło." };
   data.current = keyOf(name);
+  data.remember = remember !== false;
   writeAccounts(data);
   return { ok: true, name: user.name };
 });
@@ -258,4 +308,12 @@ app.whenReady().then(() => {
   setupUpdates();
 });
 app.on("second-instance", () => win && (win.isMinimized() && win.restore(), win.focus()));
+app.on("before-quit", () => {
+  // "zapamiętaj mnie" off: the next start asks for the password again
+  const data = readAccounts();
+  if (data.current && data.remember === false) {
+    data.current = "";
+    writeAccounts(data);
+  }
+});
 app.on("window-all-closed", () => app.quit());

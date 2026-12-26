@@ -3,7 +3,7 @@
     {
       "id": "ore-rush",
       "name": "Ore Rush",
-      "tagline": "Kopiesz, budujesz, przetrwasz. Taki mój Minecraft w 3D.",
+      "tagline": "Kopiesz, budujesz, przetrwasz. Gra z klocków w 3D, z porami roku, ogniskami i wspólnym światem.",
       "tags": [
         "Piaskownica",
         "Survival",
@@ -18,8 +18,9 @@
         "img/ore4.jpg"
       ],
       "desc": [
-        "Świat jest z klocków: kopiesz rudy, robisz narzędzia, stawiasz dom i bronisz się przed mobami. Każdy świat jest inny.",
-        "Są cztery tryby: Survival, Cold Apocalypse, Ore Sprint i Creative. Pory roku się zmieniają, pada deszcz i śnieg, a doba trwa 24 minuty. Krzesiwem rozpalisz ognisko, możesz też stawiać drzwi i grać z innymi na serwerze."
+        "Ore Rush to gra z klocków w 3D. Trafiasz do świata, który za każdym razem jest inny: lasy, góry, jaskinie, rzeki i wioski. Kopiesz rudy, robisz z nich narzędzia i broń, stawiasz dom i próbujesz przetrwać noc.",
+        "Świat żyje. Zmieniają się pory roku, pada deszcz i śnieg, a jedna doba trwa 24 minuty. Po okolicy chodzą zwierzęta, wieśniacy i potwory. W nocy musisz mieć dach nad głową albo ognisko.",
+        "Możesz grać sam albo z innymi na wspólnym serwerze. Konto zakładasz raz, a świat zapisuje się razem z miejscem, w którym skończyłeś grę."
       ],
       "status": "jeszcze w budowie",
       "web": {
@@ -30,7 +31,39 @@
       "pegi": {
         "age": 7,
         "why": "Przemoc w fantastycznym świecie"
-      }
+      },
+      "features": [
+        {
+          "title": "Cztery tryby",
+          "text": "Survival, Cold Apocalypse, Ore Sprint i Creative. Każdy gra się inaczej."
+        },
+        {
+          "title": "Pory roku i pogoda",
+          "text": "Wiosna, lato, jesień i zima zmieniają kolory świata. Pada deszcz i śnieg."
+        },
+        {
+          "title": "Ogień i ogniska",
+          "text": "Krzesiwem rozpalisz ognisko. Ogień się rozprzestrzenia, więc uważaj na drewno."
+        },
+        {
+          "title": "Budowanie",
+          "text": "Dziesiątki bloków, drzwi, łóżka i skrzynie. Zbuduj dom albo całe miasto."
+        },
+        {
+          "title": "Wspólny serwer",
+          "text": "Zagraj z innymi na serwerze z kontami i czatem. Świat zapisuje się razem z Tobą."
+        },
+        {
+          "title": "Dźwięk i muzyka",
+          "text": "Prawdziwe odgłosy zwierząt, deszcz i sześć stylów muzyki, które zmieniają się z porą dnia."
+        }
+      ],
+      "news": [
+        "Drzwi: otwierasz je prawym kliknięciem, są też w ręce i jako przedmiot na ziemi.",
+        "Doba trwa teraz 24 minuty.",
+        "Sześć stylów muzyki i szum deszczu.",
+        "Wejście na serwer jednym kliknięciem, bez ponownego logowania."
+      ]
     },
     {
       "id": "aeropilot",
