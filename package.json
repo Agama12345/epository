@@ -42,11 +42,5 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "AGgames-Setup-${version}.${ext}"
     }
-  },
-  "directories": {
-    "doc": "docs"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+  }
 }
