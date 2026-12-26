@@ -32,7 +32,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           TAG="v${VERSION}"
-          gh release create "$TAG" release/AGgames-Setup-*.exe \
+          gh release create "$TAG" release/AGgames-Setup-*.exe release/AGgames-Setup-*.exe.blockmap release/latest.yml \
             --repo "$GITHUB_REPOSITORY" \
             --title "AGgames ${TAG}" \
             --notes "Launcher z grami Agamuhy: sklep, biblioteka, konto i granie."

@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
+const { autoUpdater } = require("electron-updater");
 
 const REMOTE_GAMES = "https://raw.githubusercontent.com/Agama12345/epository/main/games.json";
 const REMOTE_BASE = "https://raw.githubusercontent.com/Agama12345/epository/main/";
@@ -236,6 +237,25 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(createWindow);
+/* ---------- updates: new launcher versions download in the background from GitHub Releases ---------- */
+const sendUpdate = (data) => win && !win.isDestroyed() && win.webContents.send("upd:state", data);
+function setupUpdates() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("update-available", (info) => sendUpdate({ state: "downloading", version: info.version, percent: 0 }));
+  autoUpdater.on("download-progress", (p) => sendUpdate({ state: "downloading", percent: Math.round(p.percent) }));
+  autoUpdater.on("update-downloaded", (info) => sendUpdate({ state: "ready", version: info.version }));
+  autoUpdater.on("error", () => {});
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 4000);
+  setInterval(check, 30 * 60 * 1000);
+}
+ipcMain.handle("upd:install", () => autoUpdater.quitAndInstall(false, true));
+
+app.whenReady().then(() => {
+  createWindow();
+  setupUpdates();
+});
 app.on("second-instance", () => win && (win.isMinimized() && win.restore(), win.focus()));
 app.on("window-all-closed", () => app.quit());

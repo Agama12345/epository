@@ -4,30 +4,57 @@
       "id": "ore-rush",
       "name": "Ore Rush",
       "tagline": "Kopiesz, budujesz, przetrwasz. Taki mój Minecraft w 3D.",
-      "tags": ["Piaskownica", "Survival", "Wieloosobowa"],
+      "tags": [
+        "Piaskownica",
+        "Survival",
+        "Wieloosobowa"
+      ],
       "cover": "img/ore0.jpg",
-      "screens": ["img/ore0.jpg", "img/ore1.jpg", "img/ore2.jpg", "img/ore3.jpg", "img/ore4.jpg"],
+      "screens": [
+        "img/ore0.jpg",
+        "img/ore1.jpg",
+        "img/ore2.jpg",
+        "img/ore3.jpg",
+        "img/ore4.jpg"
+      ],
       "desc": [
-        "Ore Rush robię sam od jesieni. Świat jest z klocków: kopiesz rudy, robisz narzędzia, stawiasz dom i bronisz się przed mobami. Każdy świat jest inny.",
+        "Świat jest z klocków: kopiesz rudy, robisz narzędzia, stawiasz dom i bronisz się przed mobami. Każdy świat jest inny.",
         "Są cztery tryby: Survival, Cold Apocalypse, Ore Sprint i Creative. Pory roku się zmieniają, pada deszcz i śnieg, a doba trwa 24 minuty. Krzesiwem rozpalisz ognisko, możesz też stawiać drzwi i grać z innymi na serwerze."
       ],
       "status": "jeszcze w budowie",
-      "web": { "repo": "Agama12345/ore-rush", "asset": "ore-rush-web.html" },
-      "page": "https://github.com/Agama12345/ore-rush/releases/latest"
+      "web": {
+        "repo": "Agama12345/ore-rush",
+        "asset": "ore-rush-web.html"
+      },
+      "page": "https://github.com/Agama12345/ore-rush/releases/latest",
+      "pegi": {
+        "age": 7,
+        "why": "Przemoc w fantastycznym świecie"
+      }
     },
     {
       "id": "aeropilot",
       "name": "Aeropilot",
       "tagline": "Symulator lotu w 3D: Boeing 737 i Airbus A320.",
-      "tags": ["Symulator", "Lotnictwo"],
-      "color": ["#2f86c8", "#f2c98a"],
+      "tags": [
+        "Symulator",
+        "Lotnictwo"
+      ],
+      "color": [
+        "#2f86c8",
+        "#f2c98a"
+      ],
       "screens": [],
       "desc": [
         "Symulator lotu w przeglądarce. Startujesz, latasz i lądujesz na prawdziwych lotniskach.",
         "Na razie są Boeing 737 i Airbus A320. Resztę dorabiam."
       ],
       "status": "jeszcze nie ma",
-      "soon": true
+      "soon": true,
+      "pegi": {
+        "age": 3,
+        "why": "Dla wszystkich"
+      }
     }
   ]
 }

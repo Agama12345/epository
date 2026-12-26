@@ -41,6 +41,16 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "AGgames-Setup-${version}.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Agama12345",
+        "repo": "epository"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

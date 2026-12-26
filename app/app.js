@@ -11,6 +11,7 @@ const pic = (g, i = 0, extra = "") => {
 };
 const noPic = (g) => !(g.cover || (g.screens && g.screens.length));
 const label = (g) => (noPic(g) ? esc(g.name) : "");
+const pegi = (g, small) => g.pegi ? `<span class="pegi a${g.pegi.age}" title="${esc(g.pegi.why || "")}"><small>PEGI</small><b>${g.pegi.age}</b></span>` : "";
 const hours = (m) => (m < 60 ? `${m} min` : `${(m / 60).toFixed(1).replace(".", ",")} h`);
 const lastText = (t) => (t ? new Date(t).toLocaleDateString("pl-PL") : "jeszcze nie grano");
 
@@ -80,13 +81,20 @@ function render() {
   bind(main);
 }
 
+function hero() {
+  const g = state.games.find((x) => !x.soon && x.web) || state.games[0];
+  if (!g) return "";
+  return `<div class="hero" data-game="${g.id}"><div class="big" ${pic(g, 0)}></div><div class="info"><h3>${esc(g.name)}</h3><p>${esc(g.tagline)}</p><div class="chips">${(g.tags || []).map((t) => `<span>${esc(t)}</span>`).join("")}</div>${g.pegi ? `<div class="pegirow">${pegi(g)}<span>${esc(g.pegi.why || "")}</span></div>` : ""}<div class="btn go">Zobacz grę</div></div></div>`;
+}
+
 function card(g) {
-  return `<button class="card" data-game="${g.id}"><div class="pic" ${pic(g, -1)}>${label(g)}</div><div class="in"><b>${esc(g.name)}</b><div class="tagline">${esc(g.tagline)}</div><span class="free ${g.soon ? "soon" : ""}">${g.soon ? "wkrótce" : "za darmo"}</span></div></button>`;
+  return `<button class="card" data-game="${g.id}"><div class="pic" ${pic(g, -1)}>${label(g)}</div>${pegi(g)}<div class="in"><b>${esc(g.name)}</b><div class="tagline">${esc(g.tagline)}</div><span class="free ${g.soon ? "soon" : ""}">${g.soon ? "wkrótce" : "za darmo"}</span></div></button>`;
 }
 
 function storeView() {
-  return `<div class="view"><div class="banner">${dunes}<div class="txt"><h1>Gry z pustyni</h1><p>Robię je sam. Wszystkie są za darmo.</p></div></div>
-    <h2>Moje gry</h2><div class="grid">${state.games.map(card).join("")}</div></div>`;
+  return `<div class="view"><div class="banner"><div class="walk"></div></div>
+    ${hero()}
+    <h2>Wszystkie gry</h2><div class="grid">${state.games.map(card).join("")}</div></div>`;
 }
 
 function actionButtons(g) {
@@ -110,9 +118,10 @@ function gameView() {
     </div>
     <div class="panel"><span class="free ${g.soon ? "soon" : ""}">${g.soon ? "wkrótce" : "za darmo"}</span>
       <p style="margin-top:10px">${esc(g.tagline)}</p>
-      <p><span class="k">Robi:</span> Agamuha</p><p><span class="k">Stan:</span> ${esc(g.status || "")}</p>
+      <p><span class="k">Stan:</span> ${esc(g.status || "")}</p>
       ${entry ? `<p><span class="k">Twój czas gry:</span> ${hours(entry.minutes)}</p>` : ""}
-      <div class="tags">${(g.tags || []).map(esc).join(", ")}</div>
+      <div class="chips">${(g.tags || []).map((t) => `<span>${esc(t)}</span>`).join("")}</div>
+      ${g.pegi ? `<div class="pegirow">${pegi(g)}<span>${esc(g.pegi.why || "")}</span></div>` : ""}
       ${actionButtons(g)}
       ${g.page ? `<p class="note"><a href="#" data-ext="${esc(g.page)}" style="color:var(--clay2);font-weight:800">Pobierz też wersję instalacyjną</a></p>` : ""}
     </div></div></div>`;
@@ -196,6 +205,16 @@ window.ag.onProgress(({ id, state: s, text }) => {
   else delete state.busy[id];
   render();
 });
+if (window.ag.onUpdate) {
+  window.ag.onUpdate((u) => {
+    const box = $("#upd");
+    if (u.state === "downloading") box.innerHTML = `<div class="updbox">Pobieram nową wersję${u.version ? " " + esc(u.version) : ""}…<div class="bar"><i style="width:${u.percent || 3}%"></i></div></div>`;
+    else if (u.state === "ready") {
+      box.innerHTML = `<div class="updbox">Nowa wersja ${esc(u.version || "")} gotowa.<button id="updgo">Zainstaluj i uruchom ponownie</button></div>`;
+      $("#updgo").onclick = () => window.ag.installUpdate();
+    }
+  });
+}
 window.ag.onLibrary(async () => { await refreshUser(); render(); });
 
 (async function start() {
