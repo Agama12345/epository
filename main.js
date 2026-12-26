@@ -1,0 +1,241 @@
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const path = require("node:path");
+const fs = require("node:fs");
+const crypto = require("node:crypto");
+
+const REMOTE_GAMES = "https://raw.githubusercontent.com/Agama12345/epository/main/games.json";
+const REMOTE_BASE = "https://raw.githubusercontent.com/Agama12345/epository/main/";
+
+if (!app.requestSingleInstanceLock()) app.quit();
+
+let win;
+const dataDir = () => app.getPath("userData");
+const accountsFile = () => path.join(dataDir(), "accounts.json");
+
+/* ---------- accounts (kept on this computer) ---------- */
+function readAccounts() {
+  try {
+    return JSON.parse(fs.readFileSync(accountsFile(), "utf8"));
+  } catch {
+    return { users: {}, current: "" };
+  }
+}
+function writeAccounts(data) {
+  fs.mkdirSync(dataDir(), { recursive: true });
+  fs.writeFileSync(accountsFile(), JSON.stringify(data, null, 2));
+}
+const hash = (password, salt) => crypto.scryptSync(password, salt, 32).toString("hex");
+const keyOf = (name) => name.trim().toLowerCase();
+
+function current() {
+  const data = readAccounts();
+  const user = data.current ? data.users[data.current] : null;
+  return { data, user };
+}
+
+ipcMain.handle("acc:state", () => {
+  const { user } = current();
+  return user ? { name: user.name, created: user.created } : null;
+});
+
+ipcMain.handle("acc:register", (_e, name, password) => {
+  name = String(name || "").trim();
+  password = String(password || "");
+  if (!/^[\p{L}0-9_-]{3,16}$/u.test(name)) return { error: "Nazwa: 3 do 16 znaków (litery, cyfry, _ lub -)." };
+  if (password.length < 4) return { error: "Hasło musi mieć co najmniej 4 znaki." };
+  const data = readAccounts();
+  if (data.users[keyOf(name)]) return { error: "Takie konto już jest na tym komputerze." };
+  const salt = crypto.randomBytes(16).toString("hex");
+  data.users[keyOf(name)] = { name, salt, hash: hash(password, salt), created: Date.now(), library: {} };
+  data.current = keyOf(name);
+  writeAccounts(data);
+  return { ok: true, name };
+});
+
+ipcMain.handle("acc:login", (_e, name, password) => {
+  const data = readAccounts();
+  const user = data.users[keyOf(String(name || ""))];
+  if (!user) return { error: "Zła nazwa albo hasło." };
+  const a = Buffer.from(hash(String(password || ""), user.salt), "hex");
+  const b = Buffer.from(user.hash, "hex");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { error: "Zła nazwa albo hasło." };
+  data.current = keyOf(name);
+  writeAccounts(data);
+  return { ok: true, name: user.name };
+});
+
+ipcMain.handle("acc:logout", () => {
+  const data = readAccounts();
+  data.current = "";
+  writeAccounts(data);
+  return true;
+});
+
+/* ---------- library ---------- */
+ipcMain.handle("lib:get", () => {
+  const { user } = current();
+  return user ? user.library : {};
+});
+ipcMain.handle("lib:add", (_e, id) => {
+  const { data, user } = current();
+  if (!user) return false;
+  if (!user.library[id]) user.library[id] = { added: Date.now(), minutes: 0, last: 0 };
+  writeAccounts(data);
+  return true;
+});
+ipcMain.handle("lib:remove", (_e, id) => {
+  const { data, user } = current();
+  if (!user) return false;
+  delete user.library[id];
+  writeAccounts(data);
+  return true;
+});
+
+/* ---------- game list: newest from GitHub, the bundled copy when offline ---------- */
+const bundled = () => JSON.parse(fs.readFileSync(path.join(__dirname, "games.json"), "utf8"));
+async function timedFetch(url, ms = 4000, options = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: ctl.signal, headers: { "User-Agent": "AGgames", ...(options.headers || {}) } });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+ipcMain.handle("games:list", async () => {
+  try {
+    const res = await timedFetch(REMOTE_GAMES);
+    if (res.ok) {
+      const json = await res.json();
+      if (json && Array.isArray(json.games)) return { games: json.games, base: REMOTE_BASE };
+    }
+  } catch {}
+  return { games: bundled().games, base: "" };
+});
+
+/* ---------- playing: the web version is kept on disk, then opened in its own window ---------- */
+const gameDir = (id) => path.join(dataDir(), "games", id);
+const progress = (id, state, text) => win && !win.isDestroyed() && win.webContents.send("game:progress", { id, state, text });
+
+async function ensureGame(game) {
+  const dir = gameDir(game.id);
+  const file = path.join(dir, "index.html");
+  const metaFile = path.join(dir, "meta.json");
+  fs.mkdirSync(dir, { recursive: true });
+  let meta = {};
+  try {
+    meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
+  } catch {}
+  let tag = "";
+  try {
+    const res = await timedFetch(`https://api.github.com/repos/${game.web.repo}/releases/latest`, 6000, { headers: { Accept: "application/vnd.github+json" } });
+    if (res.ok) tag = (await res.json()).tag_name || "";
+  } catch {}
+  if (fs.existsSync(file) && (!tag || tag === meta.tag)) return file;
+  progress(game.id, "download", fs.existsSync(file) ? "Pobieram nową wersję…" : "Pobieram grę…");
+  try {
+    const res = await timedFetch(`https://github.com/${game.web.repo}/releases/latest/download/${game.web.asset}`, 120000);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const buf = Buffer.from(await res.arrayBuffer());
+    fs.writeFileSync(file + ".part", buf);
+    fs.renameSync(file + ".part", file);
+    fs.writeFileSync(metaFile, JSON.stringify({ tag, size: buf.length, at: Date.now() }));
+  } catch (error) {
+    if (fs.existsSync(file)) return file; // offline: play the copy that is already here
+    throw new Error("Nie udało się pobrać gry (" + error.message + "). Sprawdź internet i spróbuj jeszcze raz.");
+  }
+  return file;
+}
+
+const running = new Map();
+ipcMain.handle("game:play", async (_e, id) => {
+  const { games } = bundled();
+  let list = games;
+  try {
+    const res = await timedFetch(REMOTE_GAMES, 2500);
+    if (res.ok) list = (await res.json()).games || games;
+  } catch {}
+  const game = list.find((g) => g.id === id);
+  if (!game || !game.web) return { error: "Tej gry jeszcze nie można uruchomić." };
+  if (running.has(id)) {
+    const w = running.get(id);
+    if (!w.isDestroyed()) {
+      w.focus();
+      return { ok: true };
+    }
+  }
+  const { data, user } = current();
+  if (!user) return { error: "Najpierw zaloguj się na konto." };
+  try {
+    const file = await ensureGame(game);
+    const started = Date.now();
+    const w = new BrowserWindow({
+      width: 1280,
+      height: 760,
+      title: game.name,
+      icon: path.join(__dirname, "build", "icon.png"),
+      autoHideMenuBar: true,
+      backgroundColor: "#000000",
+      webPreferences: { partition: `persist:game-${id}`, contextIsolation: true, sandbox: true },
+    });
+    w.setMenuBarVisibility(false);
+    w.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:/.test(url)) shell.openExternal(url);
+      return { action: "deny" };
+    });
+    w.loadFile(file);
+    running.set(id, w);
+    progress(id, "playing", "Grasz…");
+    w.on("closed", () => {
+      running.delete(id);
+      const fresh = readAccounts();
+      const u = fresh.users[keyOf(user.name)];
+      if (u) {
+        const entry = u.library[id] || (u.library[id] = { added: Date.now(), minutes: 0, last: 0 });
+        entry.minutes += Math.max(1, Math.round((Date.now() - started) / 60000));
+        entry.last = Date.now();
+        writeAccounts(fresh);
+      }
+      progress(id, "idle", "");
+      win && !win.isDestroyed() && win.webContents.send("lib:changed");
+    });
+    // make sure the game is in the library
+    if (!user.library[id]) {
+      user.library[id] = { added: Date.now(), minutes: 0, last: 0 };
+      writeAccounts(data);
+    }
+    return { ok: true };
+  } catch (error) {
+    progress(id, "idle", "");
+    return { error: error.message };
+  }
+});
+
+ipcMain.handle("open:external", (_e, url) => {
+  if (/^https:\/\//.test(String(url))) shell.openExternal(url);
+});
+ipcMain.handle("app:version", () => app.getVersion());
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1180,
+    height: 740,
+    minWidth: 900,
+    minHeight: 600,
+    title: "AGgames",
+    icon: path.join(__dirname, "build", "icon.png"),
+    autoHideMenuBar: true,
+    backgroundColor: "#f4d9a6",
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: false },
+  });
+  win.setMenuBarVisibility(false);
+  win.loadFile(path.join(__dirname, "app", "index.html"));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:/.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+}
+
+app.whenReady().then(createWindow);
+app.on("second-instance", () => win && (win.isMinimized() && win.restore(), win.focus()));
+app.on("window-all-closed", () => app.quit());
