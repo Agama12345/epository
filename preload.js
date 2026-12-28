@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("ag", {
   open: call("open:external"),
   version: call("app:version"),
   onProgress: (fn) => ipcRenderer.on("game:progress", (_e, data) => fn(data)),
+  checkUpdate: call("upd:check"),
   installUpdate: call("upd:install"),
   onUpdate: (fn) => ipcRenderer.on("upd:state", (_e, data) => fn(data)),
   onLibrary: (fn) => ipcRenderer.on("lib:changed", () => fn()),

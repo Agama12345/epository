@@ -288,6 +288,9 @@ function createWindow() {
 }
 
 /* ---------- updates: new launcher versions download in the background from GitHub Releases ---------- */
+const logUpdate = (text) => {
+  try { fs.appendFileSync(path.join(dataDir(), "update.log"), new Date().toISOString() + " " + text + "\n"); } catch {}
+};
 const sendUpdate = (data) => win && !win.isDestroyed() && win.webContents.send("upd:state", data);
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -296,12 +299,23 @@ function setupUpdates() {
   autoUpdater.on("update-available", (info) => sendUpdate({ state: "downloading", version: info.version, percent: 0 }));
   autoUpdater.on("download-progress", (p) => sendUpdate({ state: "downloading", percent: Math.round(p.percent) }));
   autoUpdater.on("update-downloaded", (info) => sendUpdate({ state: "ready", version: info.version }));
-  autoUpdater.on("error", () => {});
+  autoUpdater.logger = { info: (t) => logUpdate("info " + t), warn: (t) => logUpdate("warn " + t), error: (t) => logUpdate("error " + t), debug: () => {} };
+  autoUpdater.on("update-not-available", () => sendUpdate({ state: "none" }));
+  autoUpdater.on("error", (e) => sendUpdate({ state: "error", message: String((e && e.message) || e).split("\n")[0].slice(0, 140) }));
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   setTimeout(check, 4000);
   setInterval(check, 30 * 60 * 1000);
 }
-ipcMain.handle("upd:install", () => autoUpdater.quitAndInstall(false, true));
+ipcMain.handle("upd:check", async () => {
+  if (!app.isPackaged) return { state: "dev" };
+  try {
+    const r = await autoUpdater.checkForUpdates();
+    return r && r.updateInfo && r.updateInfo.version !== app.getVersion() ? { state: "found", version: r.updateInfo.version } : { state: "none" };
+  } catch (e) {
+    return { state: "error", message: String((e && e.message) || e).split("\n")[0].slice(0, 140) };
+  }
+});
+ipcMain.handle("upd:install", () => autoUpdater.quitAndInstall(true, true));
 
 app.whenReady().then(() => {
   createWindow();

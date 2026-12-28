@@ -164,6 +164,8 @@ function accountView() {
     <p class="note" style="margin:0 0 10px">Zapisz konta i bibliotekę do pliku. Dzięki temu nie stracisz ich po przeinstalowaniu Windowsa i przeniesiesz je na inny komputer.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-export="1">Zapisz kopię kont</button><button class="btn sm alt" data-import="1">Wczytaj kopię</button></div>
     <div style="margin-top:22px"><button class="btn sm alt" data-logout="1">Wyloguj</button></div>
+    <h2 style="font-size:18px;margin:22px 0 8px">Aktualizacje</h2>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm" data-upd="1">Sprawdź aktualizacje</button><span id="updres" class="note" style="margin:0"></span></div>
     <p class="note" style="margin-top:22px">AGgames ${esc(state.version || "")} · konta i biblioteka są zapisane na tym komputerze.</p></div>`;
 }
 
@@ -196,6 +198,12 @@ function bind(root) {
     }
     await refreshUser();
     render();
+  }));
+  root.querySelectorAll("[data-upd]").forEach((el) => (el.onclick = async () => {
+    const out = $("#updres");
+    out.textContent = "Sprawdzam…";
+    const r = await window.ag.checkUpdate();
+    out.textContent = r.state === "found" ? `Jest wersja ${r.version}. Pobieram w tle.` : r.state === "none" ? "Masz najnowszą wersję." : r.state === "dev" ? "Nie dotyczy wersji deweloperskiej." : `Błąd: ${r.message || "nieznany"}`;
   }));
   root.querySelectorAll("[data-export]").forEach((el) => (el.onclick = async () => {
     const r = await window.ag.exportAccounts();
@@ -233,7 +241,8 @@ window.ag.onProgress(({ id, state: s, text }) => {
 if (window.ag.onUpdate) {
   window.ag.onUpdate((u) => {
     const box = $("#upd");
-    if (u.state === "downloading") box.innerHTML = `<div class="updbox">Pobieram nową wersję${u.version ? " " + esc(u.version) : ""}…<div class="bar"><i style="width:${u.percent || 3}%"></i></div></div>`;
+    if (u.state === "error") toast("Aktualizacja: " + u.message);
+    else if (u.state === "downloading") box.innerHTML = `<div class="updbox">Pobieram nową wersję${u.version ? " " + esc(u.version) : ""}…<div class="bar"><i style="width:${u.percent || 3}%"></i></div></div>`;
     else if (u.state === "ready") {
       box.innerHTML = `<div class="updbox">Nowa wersja ${esc(u.version || "")} gotowa.<button id="updgo">Zainstaluj i uruchom ponownie</button></div>`;
       $("#updgo").onclick = () => window.ag.installUpdate();
